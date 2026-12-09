@@ -65,6 +65,11 @@ class VehicleRecord {
     this.stickerStatus,
     this.flagged = const [],
     this.officerNote,
+    this.declinedAt,
+    this.appealUsed = false,
+    this.appeal,
+    this.appealStarted = false,
+    this.replacement,
   });
 
   final int id;
@@ -87,6 +92,29 @@ class VehicleRecord {
   final String? stickerStatus;
   final List<FlaggedDocument> flagged;
   final String? officerNote;
+
+  /// When the latest application was declined (for the 7-day appeal window).
+  final DateTime? declinedAt;
+
+  /// True when the latest application already has an appeal.
+  final bool appealUsed;
+
+  /// The appeal of the latest application, if any.
+  final AppealRecord? appeal;
+
+  /// True once the Security Office started reviewing that appeal.
+  final bool appealStarted;
+
+  /// The open sticker replacement request of this vehicle's permit.
+  final StickerReplacementRequest? replacement;
+
+  /// A declined application that can no longer be appealed.
+  bool get declinedFinal {
+    if (status != PermitStatus.declined) return false;
+    if (appealUsed) return true;
+    final d = declinedAt;
+    return d != null && DateTime.now().isAfter(d.add(const Duration(days: 7)));
+  }
 
   VehicleType get type => draft.vehicleType ?? VehicleType.fourWheel;
   String get plate => draft.plateDisplay;
@@ -117,6 +145,118 @@ class ApplicationStore extends ChangeNotifier {
 
   /// TESTING ONLY: pretend this many vehicle slots are used.
   int? debugSlots;
+
+  // ---------- the vehicle the screens are about ----------
+
+  /// The vehicle the user picked (server id, or local id in prototype mode).
+  String? _focusKey;
+
+  String _keyOf(VehicleRecord v) => v.remoteId ?? 'local-${v.id}';
+
+  /// How urgently a vehicle needs the user's attention (lower comes first).
+  int _urgency(VehicleRecord v) {
+    if (v.declinedFinal) return 9;
+    return switch (v.status) {
+      PermitStatus.stickerReady => 0,
+      PermitStatus.declined => 1,
+      PermitStatus.expiringSoon => 2,
+      PermitStatus.expired => 3,
+      PermitStatus.approved => 4,
+      PermitStatus.appealReview => 5,
+      PermitStatus.underReview => 6,
+      PermitStatus.pending => 7,
+      PermitStatus.active => 8,
+      _ => 10,
+    };
+  }
+
+  /// The vehicle that Home, Permit Details, Sticker Pickup, Renewal, Appeal
+  /// and Replacement are about. It is the one the user picked; otherwise the
+  /// one that needs attention first.
+  VehicleRecord? get focus {
+    final list = vehicles;
+    if (list.isEmpty) return null;
+    final key = _focusKey;
+    if (key != null) {
+      for (final v in list) {
+        if (_keyOf(v) == key) return v;
+      }
+    }
+    var best = list.first;
+    for (final v in list) {
+      if (_urgency(v) < _urgency(best)) best = v;
+    }
+    return best;
+  }
+
+  bool isFocus(int id) => focus?.id == id;
+
+  /// Makes this vehicle the one the screens are about.
+  void focusVehicle(int id) {
+    final v = vehicleById(id);
+    if (v == null) return;
+    _focusKey = _keyOf(v);
+    _syncFocus();
+    notifyListeners();
+  }
+
+  /// Picks the vehicle of an application by its reference number.
+  void focusReference(String referenceNo) {
+    for (final v in vehicles) {
+      if (v.referenceNo == referenceNo) {
+        focusVehicle(v.id);
+        return;
+      }
+    }
+  }
+
+  /// Picks the vehicle named in a text (reference no., permit no. or plate),
+  /// for example a notification. Nothing changes when none is named.
+  void focusFromText(String text) {
+    final t = text.toUpperCase().replaceAll(' ', '');
+    for (final v in vehicles) {
+      final keys = <String>[
+        v.referenceNo,
+        if (v.permitNo != null) v.permitNo!,
+        v.plate,
+      ];
+      for (final k in keys) {
+        final key = k.toUpperCase().replaceAll(' ', '');
+        if (key.length >= 4 && key != '-' && t.contains(key)) {
+          focusVehicle(v.id);
+          return;
+        }
+      }
+    }
+  }
+
+  /// Copies the picked vehicle's status, appeal and replacement to the fields
+  /// the screens read.
+  void _syncFocus() {
+    final v = focus;
+    if (v == null) {
+      status = draft != null ? PermitStatus.draft : PermitStatus.none;
+      return;
+    }
+    status = v.status;
+    if (v.remoteId == null) return; // prototype mode keeps its own values
+    final a = v.appeal;
+    if (a == null) {
+      lastAppeal = null;
+    } else if (lastAppeal == null || lastAppeal!.ticketNo != a.ticketNo) {
+      lastAppeal = a;
+    }
+    appealReviewStarted = v.appealStarted;
+    final rq = v.replacement;
+    if (rq == null) {
+      replacement = null;
+    } else {
+      final old = replacement;
+      if (old == null || old.reason != rq.reason || old.requestedAt != rq.requestedAt) {
+        replacement = rq;
+      }
+    }
+  }
 
   SubmittedApplication? get submitted =>
       submittedList.isEmpty ? null : submittedList.last;
@@ -179,11 +319,7 @@ class ApplicationStore extends ChangeNotifier {
     required List<VehicleRecord> vehicles,
     required List<SubmittedApplication> submitted,
     ApplicationDraft? draft,
-    AppealRecord? appeal,
-    bool appealReviewStarted = false,
-    StickerReplacementRequest? replacement,
   }) {
-    this.appealReviewStarted = appealReviewStarted;
     _vehicles
       ..clear()
       ..addAll(vehicles);
@@ -192,27 +328,8 @@ class ApplicationStore extends ChangeNotifier {
       ..clear()
       ..addAll(submitted);
     this.draft = draft;
-
-    // Keep the same object when nothing changed, so no duplicate notifications.
-    if (appeal == null) {
-      lastAppeal = null;
-    } else if (lastAppeal == null || lastAppeal!.ticketNo != appeal.ticketNo) {
-      lastAppeal = appeal;
-    }
-    if (replacement == null) {
-      this.replacement = null;
-    } else {
-      final old = this.replacement;
-      if (old == null ||
-          old.reason != replacement.reason ||
-          old.requestedAt != replacement.requestedAt) {
-        this.replacement = replacement;
-      }
-    }
-
-    status = vehicles.isNotEmpty
-        ? vehicles.first.status
-        : (draft != null ? PermitStatus.draft : PermitStatus.none);
+    status = PermitStatus.none; // so no sample vehicle is made below
+    _syncFocus();
     notifyListeners();
   }
 
@@ -224,8 +341,10 @@ class ApplicationStore extends ChangeNotifier {
     _sampleVehicle = null;
     status = PermitStatus.none;
     lastAppeal = null;
+    appealReviewStarted = false;
     replacement = null;
     debugSlots = null;
+    _focusKey = null;
     notifyListeners();
   }
 
@@ -233,8 +352,9 @@ class ApplicationStore extends ChangeNotifier {
 
   void setStatus(PermitStatus s) {
     status = s;
-    if (_vehicles.isNotEmpty && _hasVehicleStatus(s)) {
-      _vehicles.first.status = s;
+    final v = _vehicles.isEmpty ? null : focus;
+    if (v != null && _hasVehicleStatus(s)) {
+      v.status = s;
     }
     notifyListeners();
   }
@@ -284,7 +404,8 @@ class ApplicationStore extends ChangeNotifier {
       ),
     );
     draft = null;
-    if (_vehicles.length == 1) status = PermitStatus.pending;
+    _focusKey = _keyOf(_vehicles.last);
+    _syncFocus();
     notifyListeners();
     return sub;
   }
@@ -292,9 +413,8 @@ class ApplicationStore extends ChangeNotifier {
   SubmittedApplication submitRenewal(ApplicationDraft d) {
     final sub = _add(d, renewal: true);
     replacement = null;
-    final list = vehicles;
-    if (list.isNotEmpty) {
-      final primary = list.first;
+    final primary = focus;
+    if (primary != null) {
       primary.referenceNo = sub.referenceNo;
       primary.draft.orcr = d.orcr;
       primary.draft.license = d.license;
@@ -364,8 +484,14 @@ class ApplicationStore extends ChangeNotifier {
 
   void removeVehicle(int id) {
     if (_vehicles.isNotEmpty) {
+      final removed = vehicleById(id);
+      if (removed != null && _keyOf(removed) == _focusKey) _focusKey = null;
       _vehicles.removeWhere((v) => v.id == id);
-      status = _vehicles.isEmpty ? PermitStatus.none : _vehicles.first.status;
+      if (_vehicles.isEmpty) {
+        status = PermitStatus.none;
+      } else {
+        _syncFocus();
+      }
     } else if (_sampleVehicle != null && _sampleVehicle!.id == id) {
       _sampleVehicle = null;
       status = PermitStatus.none;

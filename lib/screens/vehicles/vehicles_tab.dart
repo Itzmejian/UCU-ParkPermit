@@ -165,14 +165,18 @@ class VehiclesTab extends StatelessWidget {
                 builder: (context) {
                   final v = vehicles[i];
                   final primary = i == 0;
-                  final action = primary ? vehiclePrimaryAction(v.status) : null;
+                  final action = vehiclePrimaryAction(v.status);
                   return VehicleCard(
                     vehicle: v,
                     isPrimary: primary,
                     actionLabel: action?.$1,
                     onAction: action == null
                         ? null
-                        : () => Navigator.pushNamed(context, action.$2),
+                        : () {
+                            // The next screens are about this vehicle.
+                            ApplicationStore.instance.focusVehicle(v.id);
+                            Navigator.pushNamed(context, action.$2);
+                          },
                     onDetails: () => Navigator.pushNamed(
                       context,
                       AppRoutes.vehicleDetails,

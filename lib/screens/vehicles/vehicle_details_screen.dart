@@ -182,16 +182,18 @@ class VehicleDetailsScreen extends StatelessWidget {
     final widgets = <Widget>[];
     final s = v.status;
 
-    if (primary) {
-      final action = vehiclePrimaryAction(s);
-      if (action != null) {
-        widgets.add(PrimaryButton(
-          label: action.$1,
-          showArrow: true,
-          onPressed: () => Navigator.pushNamed(context, action.$2),
-        ));
-        widgets.add(const SizedBox(height: 10));
-      }
+    final action = vehiclePrimaryAction(s);
+    if (action != null) {
+      widgets.add(PrimaryButton(
+        label: action.$1,
+        showArrow: true,
+        onPressed: () {
+          // The next screens are about this vehicle.
+          ApplicationStore.instance.focusVehicle(v.id);
+          Navigator.pushNamed(context, action.$2);
+        },
+      ));
+      widgets.add(const SizedBox(height: 10));
     }
 
     final canUpdate = canRequestUpdate(s) && !v.pendingVerification;
@@ -365,20 +367,6 @@ class VehicleDetailsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (!primary) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.inputFill,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Text(
-                      'Full tracking screens for your additional vehicles will be completed when the app is connected to the server.',
-                      style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.textMuted),
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 16),
                 ..._actions(context, v, primary),
                 const SizedBox(height: 10),

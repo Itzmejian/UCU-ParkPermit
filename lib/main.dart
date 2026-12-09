@@ -9,6 +9,7 @@ import 'models/notification_store.dart';
 import 'models/profile_store.dart';
 import 'screens/auth/startup_screen.dart';
 import 'screens/guard/guard_scanner_screen.dart';
+import 'services/guard_service.dart' show kGuardRoute;
 import 'widgets/responsive_frame.dart';
 
 Future<void> main() async {

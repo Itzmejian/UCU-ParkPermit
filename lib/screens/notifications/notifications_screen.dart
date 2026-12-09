@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/app_colors.dart';
 import '../../core/date_format.dart';
+import '../../models/application_store.dart';
 import '../../models/notification_store.dart';
 import '../../widgets/icon_badge.dart';
 
@@ -86,7 +87,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         child: InkWell(
           onTap: () {
             _store.markRead(n.id);
-            if (n.route != null) Navigator.pushNamed(context, n.route!);
+            if (n.route != null) {
+              // Open the screens for the vehicle this notification is about.
+              ApplicationStore.instance.focusFromText('${n.title} ${n.body}');
+              Navigator.pushNamed(context, n.route!);
+            }
           },
           child: IntrinsicHeight(
             child: Row(

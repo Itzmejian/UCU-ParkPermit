@@ -88,21 +88,26 @@ class MockApplication {
   static MockApplication _overlay(MockApplication base, VehicleRecord v) {
     final d = v.draft;
     final live = v.remoteId != null;
+    // Real vehicles never show the sample values: a missing value shows '-'.
     return MockApplication(
       referenceNo: v.referenceNo,
-      vehicleName: d.makeModel.trim().isEmpty ? base.vehicleName : d.makeModel.trim(),
-      plate: d.plate.trim().isEmpty ? base.plate : d.plateDisplay,
+      vehicleName: d.makeModel.trim().isEmpty
+          ? (live ? d.plateDisplay : base.vehicleName)
+          : d.makeModel.trim(),
+      plate: d.plate.trim().isEmpty ? (live ? '-' : base.plate) : d.plateDisplay,
       vehicleType: d.vehicleType?.label ?? base.vehicleType,
-      zone: v.zoneLabel ?? base.zone,
-      permitNo: v.permitNo ?? base.permitNo,
-      validUntil: v.validUntil == null ? base.validUntil : formatLongDate(v.validUntil!),
+      zone: v.zoneLabel ?? (live ? '-' : base.zone),
+      permitNo: v.permitNo ?? (live ? '-' : base.permitNo),
+      validUntil: v.validUntil == null
+          ? (live ? '-' : base.validUntil)
+          : formatLongDate(v.validUntil!),
       validFrom: v.validFrom == null ? null : formatLongDate(v.validFrom!),
       flagged: live ? v.flagged : base.flagged,
       officerNote: live ? (v.officerNote ?? '') : base.officerNote,
     );
   }
 
-  /// The data for the primary vehicle (or the sample if there is none).
+  /// The data for the vehicle the user is looking at (or the sample if there is none).
   static MockApplication resolve(PermitStatus status) {
     final base = forStatus(status);
     final store = ApplicationStore.instance;
@@ -115,8 +120,8 @@ class MockApplication {
         vehicleType: d.vehicleType?.label,
       );
     }
-    final vehicles = store.vehicles;
-    if (vehicles.isEmpty) return base;
-    return _overlay(base, vehicles.first);
+    final v = store.focus;
+    if (v == null) return base;
+    return _overlay(base, v);
   }
 }

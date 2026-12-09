@@ -207,9 +207,6 @@ class DataService {
 
     final vehicles = <VehicleRecord>[];
     final submitted = <SubmittedApplication>[];
-    AppealRecord? appeal;
-    var appealStarted = false;
-    StickerReplacementRequest? replacement;
     var localId = 1;
 
     for (final v in vehicleRows) {
@@ -276,35 +273,36 @@ class DataService {
       final zoneMap = permitForInfo?['parking_zones'];
       if (zoneMap is Map) zone = zoneMap['name'] as String?;
 
-      // The first vehicle is the primary one: it drives the Home screen.
-      if (vehicles.isEmpty) {
-        if (permitForInfo != null) {
-          for (final x in replRows) {
-            if (x['permit_id'] == permitForInfo['id'] && x['status'] == 'requested') {
-              replacement = StickerReplacementRequest(
-                reason: (x['reason'] as String?) ?? '',
-                details: (x['details'] as String?) ?? '',
-                requestedAt: _dt(x['created_at']) ?? DateTime.now(),
-              );
-            }
+      // Appeal and sticker replacement of this vehicle.
+      StickerReplacementRequest? replacement;
+      if (permitForInfo != null) {
+        for (final x in replRows) {
+          if (x['permit_id'] == permitForInfo['id'] && x['status'] == 'requested') {
+            replacement = StickerReplacementRequest(
+              reason: (x['reason'] as String?) ?? '',
+              details: (x['details'] as String?) ?? '',
+              requestedAt: _dt(x['created_at']) ?? DateTime.now(),
+            );
           }
         }
-        if (latestApp != null) {
-          for (final a in appealRows) {
-            if (a['application_id'] == latestApp['id']) {
-              final files = [
-                for (final d in docRows)
-                  if (d['appeal_id'] == a['id']) (d['file_name'] as String?) ?? 'file',
-              ];
-              appealStarted = a['status'] != 'submitted';
-              appeal = AppealRecord(
-                ticketNo: a['ticket_no'] as String,
-                applicationRef: latestApp['reference_no'] as String,
-                submittedAt: _dt(a['created_at']) ?? DateTime.now(),
-                files: files,
-                statementLength: ((a['statement'] as String?) ?? '').length,
-              );
-            }
+      }
+      AppealRecord? appeal;
+      var appealStarted = false;
+      if (latestApp != null) {
+        for (final a in appealRows) {
+          if (a['application_id'] == latestApp['id']) {
+            final files = [
+              for (final d in docRows)
+                if (d['appeal_id'] == a['id']) (d['file_name'] as String?) ?? 'file',
+            ];
+            appealStarted = a['status'] != 'submitted';
+            appeal = AppealRecord(
+              ticketNo: a['ticket_no'] as String,
+              applicationRef: latestApp['reference_no'] as String,
+              submittedAt: _dt(a['created_at']) ?? DateTime.now(),
+              files: files,
+              statementLength: ((a['statement'] as String?) ?? '').length,
+            );
           }
         }
       }
@@ -327,6 +325,11 @@ class DataService {
           stickerStatus: permitForInfo?['sticker_status'] as String?,
           flagged: flagged,
           officerNote: latestApp?['officer_note'] as String?,
+          declinedAt: _dt(latestApp?['declined_at']),
+          appealUsed: appeal != null,
+          appeal: appeal,
+          appealStarted: appealStarted,
+          replacement: replacement,
         ),
       );
 
@@ -358,9 +361,6 @@ class DataService {
       vehicles: vehicles,
       submitted: submitted,
       draft: savedDraft,
-      appeal: appeal,
-      appealReviewStarted: appealStarted,
-      replacement: replacement,
     );
   }
 
@@ -431,6 +431,8 @@ class DataService {
         'p_documents': docs,
       });
       await refresh();
+      // Show the new application on Home.
+      ApplicationStore.instance.focusReference(ref.toString());
       return ServiceResult.success(ref.toString());
     } catch (e) {
       await _cleanup(paths);
@@ -445,8 +447,8 @@ class DataService {
   }) async {
     final uid = _uid;
     if (uid == null) return const ServiceResult.failure('Please log in again.');
-    final vehicles = ApplicationStore.instance.vehicles;
-    final vehicleId = vehicles.isEmpty ? null : vehicles.first.remoteId;
+    final focus = ApplicationStore.instance.focus;
+    final vehicleId = focus?.remoteId;
     if (vehicleId == null) {
       return const ServiceResult.failure('Could not find your vehicle. Refresh and try again.');
     }
@@ -483,8 +485,8 @@ class DataService {
   }) async {
     final uid = _uid;
     if (uid == null) return const ServiceResult.failure('Please log in again.');
-    final vehicles = ApplicationStore.instance.vehicles;
-    final appId = vehicles.isEmpty ? null : vehicles.first.applicationId;
+    final focus = ApplicationStore.instance.focus;
+    final appId = focus?.applicationId;
     if (appId == null) {
       return const ServiceResult.failure('Could not find your application. Refresh and try again.');
     }
@@ -513,8 +515,8 @@ class DataService {
     required String reason,
     required String details,
   }) async {
-    final vehicles = ApplicationStore.instance.vehicles;
-    final permitId = vehicles.isEmpty ? null : vehicles.first.permitId;
+    final focus = ApplicationStore.instance.focus;
+    final permitId = focus?.permitId;
     if (permitId == null) {
       return const ServiceResult.failure('Could not find your permit. Refresh and try again.');
     }

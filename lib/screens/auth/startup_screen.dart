@@ -6,8 +6,8 @@ import '../../core/app_colors.dart';
 import '../../core/app_routes.dart';
 import '../../models/profile_store.dart';
 import '../../services/auth_service.dart';
+import '../../services/guard_service.dart' show kGuardRoute;
 import '../../widgets/ucu_logo.dart';
-import '../guard/guard_scanner_screen.dart';
 
 /// First screen when someone is already logged in. It shows right away, then
 /// checks the account with the server. A slow or missing connection never

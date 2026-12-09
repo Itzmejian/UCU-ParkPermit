@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_colors.dart';
 import '../../core/app_routes.dart';
 import '../../core/constants.dart';
+import '../../models/application_draft.dart';
 import '../../models/application_store.dart';
 import '../../models/mock_application.dart';
 import '../../models/permit_status.dart';
@@ -39,8 +40,8 @@ class _HomeTabState extends State<HomeTab> {
 
   void _syncFromStore() {
     if (!mounted) return;
-    final s = ApplicationStore.instance.status;
-    if (s != _status) setState(() => _status = s);
+    // Always rebuild: the picked vehicle can change even when the status is the same.
+    setState(() => _status = ApplicationStore.instance.status);
   }
 
   Future<void> _go(String route) async {
@@ -88,6 +89,10 @@ class _HomeTabState extends State<HomeTab> {
             current: _status,
             onChanged: (s) => ApplicationStore.instance.setStatus(s),
           ),
+        ],
+        if (ApplicationStore.instance.vehicles.length > 1) ...[
+          const SizedBox(height: 14),
+          _VehiclePicker(store: ApplicationStore.instance),
         ],
         const SizedBox(height: 14),
         ..._content(app),
@@ -346,6 +351,115 @@ class _DevSwitcher extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// With two vehicles, Home shows one at a time. This row picks which one.
+class _VehiclePicker extends StatelessWidget {
+  const _VehiclePicker({required this.store});
+
+  final ApplicationStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final vehicles = store.vehicles;
+    final focusId = store.focus?.id;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'YOUR VEHICLES',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.8,
+            color: AppColors.textHint,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (int i = 0; i < vehicles.length; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(
+                child: _VehicleChip(
+                  vehicle: vehicles[i],
+                  selected: vehicles[i].id == focusId,
+                  onTap: () => store.focusVehicle(vehicles[i].id),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _VehicleChip extends StatelessWidget {
+  const _VehicleChip({required this.vehicle, required this.selected, required this.onTap});
+
+  final VehicleRecord vehicle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? Colors.white : AppColors.navy;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Show ${vehicle.plate}',
+      child: Material(
+        color: selected ? AppColors.navy : AppColors.inputFill,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: selected ? null : onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: selected ? AppColors.navy : AppColors.border),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  vehicle.type == VehicleType.motorcycle
+                      ? Icons.two_wheeler_rounded
+                      : Icons.directions_car_rounded,
+                  size: 20,
+                  color: selected ? AppColors.gold : AppColors.navy,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        vehicle.plate.isEmpty ? '-' : vehicle.plate,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: fg),
+                      ),
+                      Text(
+                        vehicle.status.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: selected ? const Color(0xFFB7C6EC) : AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
