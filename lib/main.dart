@@ -7,10 +7,9 @@ import 'core/signup_info.dart';
 import 'core/supabase_config.dart';
 import 'models/notification_store.dart';
 import 'models/profile_store.dart';
+import 'screens/auth/startup_screen.dart';
 import 'screens/guard/guard_scanner_screen.dart';
-import 'services/auth_service.dart';
 import 'widgets/responsive_frame.dart';
-import 'services/guard_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,16 +21,10 @@ Future<void> main() async {
   var initialRoute = AppRoutes.welcome;
   if (kSupabaseReady) {
     await Supabase.initialize(url: kSupabaseUrl, publishableKey: kSupabaseAnonKey);
-    // A saved session means the user is already logged in.
+    // Someone is already logged in: open the startup screen right away and
+    // check the account there, so the phone never waits on a blank screen.
     if (Supabase.instance.client.auth.currentSession != null) {
-      if (await GuardService.isGuard()) {
-        initialRoute = kGuardRoute;
-      } else {
-        await AuthService.loadProfile();
-        initialRoute = ProfileStore.instance.profileCompleted
-            ? AppRoutes.home
-            : AppRoutes.completeProfile;
-      }
+      initialRoute = StartupScreen.route;
     }
   }
 
@@ -53,6 +46,9 @@ class ParkPermitApp extends StatelessWidget {
       initialRoute: initialRoute,
       builder: (context, child) => ResponsiveFrame(child: child ?? const SizedBox.shrink()),
       onGenerateRoute: (settings) {
+        if (settings.name == StartupScreen.route) {
+          return MaterialPageRoute(builder: (_) => const StartupScreen(), settings: settings);
+        }
         if (settings.name == kGuardRoute) {
           return MaterialPageRoute(builder: (_) => const GuardScannerScreen(), settings: settings);
         }
