@@ -80,23 +80,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           ],
         ),
         actions: [
-          if (DataService.live)
-            ValueListenableBuilder<bool>(
-              valueListenable: DataService.refreshing,
-              builder: (context, busy, child) {
-                return IconButton(
-                  tooltip: 'Refresh',
-                  icon: busy
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2.2),
-                        )
-                      : const Icon(Icons.refresh_rounded),
-                  onPressed: busy ? null : () => DataService.refresh(),
-                );
-              },
-            ),
           AnimatedBuilder(
             animation: NotificationStore.instance,
             builder: (context, child) {
@@ -121,9 +104,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         children: [
           const OfflineBanner(),
           Expanded(
-            child: IndexedStack(
-              index: _index,
-              children: const [HomeTab(), VehiclesTab(), ProfileTab()],
+            // Data updates by itself (realtime); pulling down also reloads it.
+            child: RefreshIndicator(
+              color: AppColors.navy,
+              onRefresh: () async {
+                if (DataService.live) await DataService.refresh();
+              },
+              child: IndexedStack(
+                index: _index,
+                children: const [HomeTab(), VehiclesTab(), ProfileTab()],
+              ),
             ),
           ),
         ],

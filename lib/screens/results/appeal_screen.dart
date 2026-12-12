@@ -81,7 +81,6 @@ class _AppealScreenState extends State<AppealScreen> {
   Future<void> _submit() async {
     if (!NetworkStore.instance.ensureOnline(context)) return;
     setState(() => _loading = true);
-    // TODO: upload the files to Supabase Storage and create the appeal row.
     if (DataService.live) {
       final uploads = <AppealUpload>[
         for (final e in _replacements.entries)

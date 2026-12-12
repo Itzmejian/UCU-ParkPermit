@@ -40,7 +40,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     if (!_formKey.currentState!.validate()) return;
     if (!NetworkStore.instance.ensureOnline(context)) return;
     setState(() => _loading = true);
-    // TODO: check the current password and update it with Supabase.
     final result = await AuthService.changePassword(
       current: _current.text,
       next: _new.text,

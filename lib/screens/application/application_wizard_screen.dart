@@ -127,7 +127,6 @@ class _ApplicationWizardScreenState extends State<ApplicationWizardScreen> {
   Future<void> _submit() async {
     if (!NetworkStore.instance.ensureOnline(context)) return;
     setState(() => _submitting = true);
-    // TODO: upload the files to Supabase Storage and create the application row.
     if (DataService.live) {
       final r = await DataService.submitApplication(_draft);
       if (!mounted) return;

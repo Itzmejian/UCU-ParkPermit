@@ -5,6 +5,7 @@ import '../../core/date_format.dart';
 import '../../models/application_store.dart';
 import '../../models/mock_application.dart';
 import '../../models/permit_status.dart';
+import '../../services/certificate_service.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/icon_badge.dart';
@@ -199,9 +200,7 @@ class PermitDetailsScreen extends StatelessWidget {
       widgets.add(
         Center(
           child: TextButton.icon(
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('PDF download will be added later.')),
-            ),
+            onPressed: () => printPermitCertificate(context),
             icon: const Icon(Icons.download_outlined, size: 18),
             label: const Text(
               'Download Permit Certificate (PDF)',
@@ -269,7 +268,13 @@ class PermitDetailsScreen extends StatelessWidget {
               const Divider(height: 26, color: Color(0x33FFFFFF)),
               Row(
                 children: [
-                  const Icon(Icons.directions_car, size: 24, color: Colors.white),
+                  Icon(
+                    app.vehicleType.toLowerCase().contains('motor')
+                        ? Icons.two_wheeler_rounded
+                        : Icons.directions_car,
+                    size: 24,
+                    color: Colors.white,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

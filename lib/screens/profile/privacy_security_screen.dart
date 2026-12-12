@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
+import '../../services/certificate_service.dart';
+import '../../services/data_service.dart';
+import '../../models/profile_store.dart';
 import '../../core/app_colors.dart';
 import '../../core/app_routes.dart';
 import '../../widgets/app_buttons.dart';
@@ -41,12 +44,48 @@ class PrivacySecurityScreen extends StatelessWidget {
     );
   }
 
-  void _soon(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('This option will be available when the app is connected to the server.'),
+  Future<void> _requestDeletion(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Request account deletion?'),
+        content: const Text(
+          'A request will be sent to the Security Office. They will contact you, then delete your account, '
+          'vehicles, applications and uploaded files. An active permit will stop working.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'Send request',
+              style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
       ),
     );
+    if (ok != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (!DataService.live) {
+      messenger.showSnackBar(const SnackBar(content: Text('Request sent to the Security Office.')));
+      return;
+    }
+    final p = ProfileStore.instance;
+    final r = await DataService.createSupportTicket(
+      topic: 'Account',
+      subject: 'Account deletion request',
+      message: 'Please delete my UCU ParkPermit account and all my data.\n'
+          'Name: ${p.fullName}\nEmail: ${p.email}\nID number: ${p.idNumber}',
+    );
+    messenger.showSnackBar(SnackBar(
+      content: Text(r.ok
+          ? 'Request sent. The Security Office will reply in Help & Support.'
+          : (r.error ?? 'Could not send the request. Please try again.')),
+    ));
   }
 
   Future<void> _logout(BuildContext context) async {
@@ -142,13 +181,13 @@ class PrivacySecurityScreen extends StatelessWidget {
                   icon: Icons.download_outlined,
                   title: 'Download my data',
                   subtitle: 'Get a copy of your information',
-                  onTap: () => _soon(context),
+                  onTap: () => printMyData(context),
                 ),
                 SettingsTile(
                   icon: Icons.delete_outline,
                   title: 'Request account deletion',
                   subtitle: 'Ask to remove your account and data',
-                  onTap: () => _soon(context),
+                  onTap: () => _requestDeletion(context),
                 ),
               ],
             ),

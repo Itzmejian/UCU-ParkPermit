@@ -61,7 +61,6 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
     if (!_formKey.currentState!.validate()) return;
     if (!NetworkStore.instance.ensureOnline(context)) return;
     setState(() => _loading = true);
-    // TODO: send the inquiry to Supabase.
     if (DataService.live) {
       final r = await DataService.createSupportTicket(
         topic: _topic.text.trim(),

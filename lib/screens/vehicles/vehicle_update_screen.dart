@@ -112,7 +112,6 @@ class _VehicleUpdateScreenState extends State<VehicleUpdateScreen> {
     final plateChanged = _plateChanged;
     if (!NetworkStore.instance.ensureOnline(context)) return;
     setState(() => _loading = true);
-    // TODO: send the update (and the new OR/CR) to Supabase.
     if (DataService.live) {
       final r = await DataService.updateVehicle(
         vehicle: v,

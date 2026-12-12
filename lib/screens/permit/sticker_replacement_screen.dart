@@ -3,6 +3,7 @@ import '../../services/data_service.dart';
 import '../../models/network_store.dart';
 import '../../core/app_colors.dart';
 import '../../models/application_store.dart';
+import '../../models/mock_application.dart';
 import '../../widgets/app_buttons.dart';
 
 class StickerReplacementScreen extends StatefulWidget {
@@ -46,7 +47,6 @@ class _StickerReplacementScreenState extends State<StickerReplacementScreen> {
   Future<void> _submit() async {
     if (!NetworkStore.instance.ensureOnline(context)) return;
     setState(() => _loading = true);
-    // TODO: send the request to Supabase.
     if (DataService.live) {
       final r = await DataService.requestReplacement(
         reason: _reason!,
@@ -150,6 +150,41 @@ class _StickerReplacementScreenState extends State<StickerReplacementScreen> {
     );
   }
 
+  /// Which permit this request is for (a user can have two vehicles).
+  Widget _forVehicle() {
+    final app = MockApplication.resolve(ApplicationStore.instance.status);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.inputFill,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            app.vehicleType.toLowerCase().contains('motor') ? Icons.two_wheeler_rounded : Icons.directions_car_rounded,
+            color: AppColors.navy,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('REQUEST FOR',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.goldDark)),
+                const SizedBox(height: 2),
+                Text('${app.plate}  \u2022  ${app.permitNo}',
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.navy)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final needsDetails = _reason == _reasonOther;
@@ -181,6 +216,8 @@ class _StickerReplacementScreenState extends State<StickerReplacementScreen> {
                 'Tell us what happened to your current sticker. The Security Office will review your request.',
                 style: TextStyle(fontSize: 14, height: 1.4, color: AppColors.textMuted),
               ),
+              const SizedBox(height: 14),
+              _forVehicle(),
               const SizedBox(height: 18),
               _reasonTile('Lost', 'I cannot find my sticker', Icons.search_off_outlined),
               _reasonTile('Damaged or unreadable', 'It is torn, faded or peeling', Icons.broken_image_outlined),

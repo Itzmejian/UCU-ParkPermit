@@ -49,7 +49,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!valid || _role == null || !_accepted) return;
     if (!NetworkStore.instance.ensureOnline(context)) return;
     setState(() => _loading = true);
-    // TODO: Supabase sign up goes here (save the role with the account).
     ProfileStore.instance.setAccount(
       fullName: _nameCtrl.text.trim(),
       email: _emailCtrl.text.trim(),

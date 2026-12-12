@@ -48,7 +48,6 @@ class _RenewalScreenState extends State<RenewalScreen> {
   Future<void> _submit() async {
     if (!NetworkStore.instance.ensureOnline(context)) return;
     setState(() => _loading = true);
-    // TODO: upload the files to Supabase Storage and create the renewal.
     if (DataService.live) {
       final r = await DataService.submitRenewal(
         orcr: _orcr!,

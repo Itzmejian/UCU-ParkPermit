@@ -36,7 +36,6 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     if (!NetworkStore.instance.ensureOnline(context)) return;
     setState(() => _loading = true);
-    // TODO: Supabase sign in goes here.
     final result = await AuthService.signIn(
       _emailCtrl.text.trim(),
       _passCtrl.text,
