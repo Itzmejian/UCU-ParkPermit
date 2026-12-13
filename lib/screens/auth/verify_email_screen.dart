@@ -61,7 +61,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     Navigator.pushReplacementNamed(
       context,
       AppRoutes.completeProfile,
-      arguments: SignupInfo(email: _email, role: ProfileStore.instance.role),
+      arguments: SignupInfo(email: _email, role: ProfileStore.instance.role, newAccount: true),
     );
   }
 

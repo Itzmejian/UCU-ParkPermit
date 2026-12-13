@@ -24,6 +24,17 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passCtrl = TextEditingController();
   bool _remember = false;
   bool _loading = false;
+  bool _argsRead = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_argsRead) return;
+    _argsRead = true;
+    // After creating an account, the email is filled in for the user.
+    final arg = ModalRoute.of(context)?.settings.arguments;
+    if (arg is String && arg.isNotEmpty) _emailCtrl.text = arg;
+  }
 
   @override
   void dispose() {

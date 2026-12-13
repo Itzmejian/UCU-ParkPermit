@@ -71,6 +71,9 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   bool get _programIsOther => _programCtrl.text == kOtherProgram;
   bool get _deptIsOther => _deptCtrl.text == kOtherDepartment;
 
+  bool _newAccount = false;
+  String _signupEmail = '';
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -79,6 +82,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     final arg = ModalRoute.of(context)?.settings.arguments;
     if (arg is SignupInfo) {
       _role = arg.role;
+      _newAccount = arg.newAccount;
+      _signupEmail = arg.email;
     }
   }
 
@@ -248,6 +253,20 @@ Future<void> _pickDepartment() async {
       setState(() => _loading = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(result.error ?? 'Could not save your profile.')),
+      );
+      return;
+    }
+    if (_newAccount && AuthService.live) {
+      // A new account goes back to Login, where the user signs in with it.
+      final messenger = ScaffoldMessenger.of(context);
+      final email = _signupEmail.isNotEmpty ? _signupEmail : ProfileStore.instance.email;
+      await AuthService.signOut();
+      if (!mounted) return;
+      setState(() => _loading = false);
+      Navigator.pushNamedAndRemoveUntil(context, AppRoutes.welcome, (route) => false);
+      Navigator.pushNamed(context, AppRoutes.login, arguments: email);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Account created! Log in with your email and password.')),
       );
       return;
     }
